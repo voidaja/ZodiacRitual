@@ -190,6 +190,8 @@ public final class ZodiacRitualPlugin extends JavaPlugin implements CommandExecu
         List<Item> orbs=new ArrayList<>();
         // Keep nearby viewers in a shared cinematic viewpoint while each holder presents an artifact.
         List<Player> sceneViewers=viewers();
+        // Keep the four artifact holders in place so the camera can actually show them.
+        sceneViewers.removeAll(ps);
         Map<UUID,Location> sceneReturns=new HashMap<>();
         Map<UUID,Location> holderOrigins=new HashMap<>();
         for(Player holder:ps) holderOrigins.put(holder.getUniqueId(),holder.getLocation().clone());
