@@ -183,10 +183,23 @@ public final class ZodiacRitualPlugin extends JavaPlugin implements CommandExecu
         title("§b§lZODIAC", "§7The stars are awakening...", 10, 60, 15);
         sound(center, Sound.BLOCK_BEACON_ACTIVATE, .8f, .7f);
         int intro=Math.max(1,getConfig().getInt("ritual.intro-seconds",4))*20;
-        int flight=Math.max(1,getConfig().getInt("ritual.flight-seconds",3))*20;
+        // Minimal 4 x 1-second movement window so each artifact gets its own moment.
+        int flight=Math.max(80,Math.max(1,getConfig().getInt("ritual.flight-seconds",3))*20);
         int spin=Math.max(1,getConfig().getInt("ritual.spin-seconds",5))*20;
         int finale=Math.max(1,getConfig().getInt("ritual.finale-seconds",3))*20;
         List<Item> orbs=new ArrayList<>();
+        // Keep nearby viewers in a shared cinematic viewpoint while each holder presents an artifact.
+        List<Player> sceneViewers=viewers();
+        Map<UUID,Location> sceneReturns=new HashMap<>();
+        for(Player viewer:sceneViewers){
+            sceneReturns.put(viewer.getUniqueId(),viewer.getLocation().clone());
+            cinematicReturn.put(viewer.getUniqueId(),viewer.getLocation().clone());
+            cinematicWalkSpeed.put(viewer.getUniqueId(),viewer.getWalkSpeed());
+            cinematicAllowFlight.put(viewer.getUniqueId(),viewer.getAllowFlight());
+            viewer.setWalkSpeed(0f); viewer.setAllowFlight(true); viewer.setFlying(true);
+        }
+        final int perArtifact=Math.max(20,flight/4);
+        final List<String> artifactIds=List.of("astral","celestial","tidal","void");
         task=new BukkitRunnable(){int tick=0;int total=intro+flight+spin+finale;
             public void run(){
                 if(tick>=total){
@@ -202,22 +215,37 @@ public final class ZodiacRitualPlugin extends JavaPlugin implements CommandExecu
                     ps.forEach(p->{line(p.getLocation().add(0,1,0),target,Particle.END_ROD,22);if(tick%20==0)sound(center,Sound.BLOCK_BEACON_AMBIENT,.7f,.7f);});
                     if(tick%20==0)title("§b✦", "§7Four stars answer the call", 0, 25, 5);
                 }else if(tick<intro+flight){
-                    double progress=(tick-intro)/(double)flight;
-                    if(tick==intro){
-                        for(int i=0;i<4;i++){
-                            Player p=ps.get(i); ItemStack hand=p.getInventory().getItemInMainHand();
-                            Item orb=center.getWorld().dropItem(p.getLocation().add(0,1,0),artifact(List.of("astral","celestial","tidal","void").get(i)));
-                            orb.setGravity(false);orb.setPickupDelay(Integer.MAX_VALUE);orb.setVelocity(new Vector(0,0,0));orbs.add(orb);
-                            showOnlyToViewers(orb);
-                            hand.setAmount(hand.getAmount()-1);
-                        }
+                    int elapsed=tick-intro;
+                    int index=Math.min(3,elapsed/perArtifact);
+                    int stageTick=elapsed%perArtifact;
+                    Player holder=ps.get(index);
+                    // Camera sits behind the current holder and continuously looks at them.
+                    Location camera=holder.getLocation().clone().add(holder.getLocation().getDirection().multiply(-4)).add(0,1.7,0);
+                    camera.setDirection(holder.getEyeLocation().toVector().subtract(camera.toVector()));
+                    for(Player viewer:sceneViewers) if(viewer.isOnline()) viewer.teleport(camera);
+                    if(stageTick==0){
+                        Item orb=center.getWorld().dropItem(holder.getLocation().add(0,1,0),artifact(artifactIds.get(index)));
+                        orb.setGravity(false); orb.setPickupDelay(Integer.MAX_VALUE); orb.setVelocity(new Vector(0,0,0));
+                        orbs.add(orb); showOnlyToViewers(orb);
+                        ItemStack hand=holder.getInventory().getItemInMainHand();
+                        if(hand.getAmount()>0) hand.setAmount(hand.getAmount()-1);
+                        title("§b✦ "+holder.getName(), "§7Offering "+names.get(artifactIds.get(index)), 5, 25, 10);
+                        sound(holder.getLocation(),Sound.BLOCK_AMETHYST_BLOCK_CHIME,1f,1.1f);
                     }
-                    for(int i=0;i<orbs.size();i++){
-                        Location from=ps.get(i).getLocation().add(0,1,0);
-                        orbs.get(i).teleport(from.clone().add(target.toVector().subtract(from.toVector()).multiply(Math.min(1,progress))));
-                        showOnlyToViewers(orbs.get(i));
-                        line(ps.get(i).getLocation().add(0,1,0),target,Particle.END_ROD,18);
+                    Item moving=orbs.get(index);
+                    Vector delta=target.toVector().subtract(moving.getLocation().toVector());
+                    double distance=delta.length();
+                    if(distance>0.12){
+                        // Smooth steering: velocity is updated, not teleporting the item every tick.
+                        double speed=Math.min(0.48,Math.max(0.08,distance*0.16));
+                        moving.setVelocity(delta.normalize().multiply(speed));
+                    }else{
+                        moving.setVelocity(new Vector(0,0,0));
+                        moving.teleport(target);
                     }
+                    showOnlyToViewers(moving);
+                    line(holder.getLocation().add(0,1,0),target,Particle.END_ROD,12);
+                    particles(moving.getLocation(),Particle.END_ROD,3,.08,.08,.08,.01);
                 }else if(tick<intro+flight+spin){
                     double prog=(tick-intro-flight)/(double)spin;
                     for(int i=0;i<orbs.size();i++){
