@@ -132,6 +132,7 @@ public final class ZodiacRitualPlugin extends JavaPlugin implements CommandExecu
         Vector look = center.toVector().subtract(cam.toVector()).normalize();
         cam.setYaw((float)Math.toDegrees(Math.atan2(-look.getX(), look.getZ())));
         cam.setPitch((float)-Math.toDegrees(Math.asin(look.getY())));
+        final Location cameraLoc = cam.clone();
         for (Player viewer : sceneViewers) {
             returns.put(viewer.getUniqueId(), viewer.getLocation().clone());
             cinematicReturn.put(viewer.getUniqueId(), viewer.getLocation().clone());
@@ -140,15 +141,16 @@ public final class ZodiacRitualPlugin extends JavaPlugin implements CommandExecu
             viewer.setWalkSpeed(0f);
             viewer.setAllowFlight(true);
             viewer.setFlying(true);
-            viewer.teleport(cam);
+            viewer.teleport(cameraLoc);
             viewer.sendTitle("§b✦ ZODIAC ✦", "§7A celestial vision unfolds...", 10, 80, 15);
-            viewer.playSound(cam, Sound.BLOCK_BEACON_ACTIVATE, 1f, 0.7f);
+            viewer.playSound(cameraLoc, Sound.BLOCK_BEACON_ACTIVATE, 1f, 0.7f);
         }
         new BukkitRunnable() {
             int tick = 0;
             public void run() {
                 if (!running) { restoreCinematic(returns); cancel(); return; }
                 for (Player viewer : sceneViewers) if (viewer.isOnline()) {
+                    viewer.teleport(cameraLoc);
                     viewer.spawnParticle(Particle.END_ROD, center.clone().add(0,1.2,0), 12, 1.1,1.1,1.1,0.02);
                     viewer.spawnParticle(Particle.PORTAL, center.clone().add(0,1.2,0), 18, 1.3,1.3,1.3,0.12);
                     if (tick % 20 == 0) viewer.playSound(center, Sound.BLOCK_AMETHYST_BLOCK_CHIME, .8f, 1f + tick * .01f);
