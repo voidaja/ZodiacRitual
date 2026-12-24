@@ -1,0 +1,8 @@
+ritual:
+  radius: 8.0
+  viewer-radius: 30.0
+  intro-seconds: 4
+  flight-seconds: 3
+  spin-seconds: 5
+  finale-seconds: 3
+  result-drop: true

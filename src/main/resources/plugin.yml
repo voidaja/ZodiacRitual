@@ -1,0 +1,8 @@
+name: ZodiacRitual
+version: 1.0.0
+main: id.zodiacritual.ZodiacRitualPlugin
+api-version: '1.20'
+commands:
+  zodiac:
+    description: Manage the Zodiac ritual
+    usage: /zodiac <give|setcenter|start|cancel|reload>
