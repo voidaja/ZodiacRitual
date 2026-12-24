@@ -17,8 +17,8 @@ Artefak: Astral Shard (Amethyst Shard), Celestial Core (Nether Star), Tidal Cons
 ## GitHub Actions
 Upload folder proyek ini ke repository GitHub. Workflow `.github/workflows/build.yml` akan membangun JAR setiap push atau saat dijalankan manual. Unduh hasilnya dari tab Actions > workflow run > Artifacts.
 
-## Catatan zoom kamera
-API standar Paper/Bukkit tidak menyediakan kontrol FOV atau zoom kamera pemain. Proyek ini menggunakan intro title, suara, laser partikel, animasi item, putaran, dan finale sinematik; bukan optical zoom kamera sungguhan. Zoom asli memerlukan dukungan client-side, yang sengaja tidak digunakan karena proyek ini tanpa resource pack/mod.
+## Cutscene kamera
+Saat `/zodiac start`, semua pemain dalam `ritual.viewer-radius` dipindahkan sementara ke satu titik pandang sinematik yang menghadap altar selama 6 detik. Arah kamera dikunci selama intro dengan teleportasi berulang, lalu pemain dikembalikan ke posisi awal sebelum animasi artefak dimulai. Ini adalah simulasi kamera server-side, bukan kontrol FOV/optical zoom; Paper tidak menyediakan API kamera bebas. Tidak membutuhkan mod atau resource pack.
 
 
 ## Batas area efek
