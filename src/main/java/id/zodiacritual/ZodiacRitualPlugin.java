@@ -191,6 +191,8 @@ public final class ZodiacRitualPlugin extends JavaPlugin implements CommandExecu
         // Keep nearby viewers in a shared cinematic viewpoint while each holder presents an artifact.
         List<Player> sceneViewers=viewers();
         Map<UUID,Location> sceneReturns=new HashMap<>();
+        Map<UUID,Location> holderOrigins=new HashMap<>();
+        for(Player holder:ps) holderOrigins.put(holder.getUniqueId(),holder.getLocation().clone());
         for(Player viewer:sceneViewers){
             sceneReturns.put(viewer.getUniqueId(),viewer.getLocation().clone());
             cinematicReturn.put(viewer.getUniqueId(),viewer.getLocation().clone());
@@ -219,18 +221,19 @@ public final class ZodiacRitualPlugin extends JavaPlugin implements CommandExecu
                     int index=Math.min(3,elapsed/perArtifact);
                     int stageTick=elapsed%perArtifact;
                     Player holder=ps.get(index);
-                    // Camera sits behind the current holder and continuously looks at them.
-                    Location camera=holder.getLocation().clone().add(holder.getLocation().getDirection().multiply(-4)).add(0,1.7,0);
-                    camera.setDirection(holder.getEyeLocation().toVector().subtract(camera.toVector()));
+                    // Use the holder's saved position because nearby viewers are moved to the shared camera.
+                    Location holderLoc=holderOrigins.get(holder.getUniqueId()).clone();
+                    Location camera=holderLoc.clone().add(holderLoc.getDirection().multiply(-4)).add(0,1.7,0);
+                    camera.setDirection(holderLoc.clone().add(0,1.62,0).toVector().subtract(camera.toVector()));
                     for(Player viewer:sceneViewers) if(viewer.isOnline()) viewer.teleport(camera);
                     if(stageTick==0){
-                        Item orb=center.getWorld().dropItem(holder.getLocation().add(0,1,0),artifact(artifactIds.get(index)));
+                        Item orb=center.getWorld().dropItem(holderLoc.clone().add(0,1,0),artifact(artifactIds.get(index)));
                         orb.setGravity(false); orb.setPickupDelay(Integer.MAX_VALUE); orb.setVelocity(new Vector(0,0,0));
                         orbs.add(orb); showOnlyToViewers(orb);
                         ItemStack hand=holder.getInventory().getItemInMainHand();
                         if(hand.getAmount()>0) hand.setAmount(hand.getAmount()-1);
                         title("§b✦ "+holder.getName(), "§7Offering "+names.get(artifactIds.get(index)), 5, 25, 10);
-                        sound(holder.getLocation(),Sound.BLOCK_AMETHYST_BLOCK_CHIME,1f,1.1f);
+                        sound(holderLoc,Sound.BLOCK_AMETHYST_BLOCK_CHIME,1f,1.1f);
                     }
                     Item moving=orbs.get(index);
                     Vector delta=target.toVector().subtract(moving.getLocation().toVector());
@@ -244,7 +247,7 @@ public final class ZodiacRitualPlugin extends JavaPlugin implements CommandExecu
                         moving.teleport(target);
                     }
                     showOnlyToViewers(moving);
-                    line(holder.getLocation().add(0,1,0),target,Particle.END_ROD,12);
+                    line(holderLoc.clone().add(0,1,0),target,Particle.END_ROD,12);
                     particles(moving.getLocation(),Particle.END_ROD,3,.08,.08,.08,.01);
                 }else if(tick<intro+flight+spin){
                     double prog=(tick-intro-flight)/(double)spin;
