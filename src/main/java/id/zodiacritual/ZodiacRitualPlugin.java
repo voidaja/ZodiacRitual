@@ -13,6 +13,9 @@ import org.bukkit.util.Vector;
 import java.util.*;
 
 public final class ZodiacRitualPlugin extends JavaPlugin implements CommandExecutor {
+    private final Map<UUID, Location> cinematicReturn = new HashMap<>();
+    private final Map<UUID, Float> cinematicWalkSpeed = new HashMap<>();
+    private final Map<UUID, Boolean> cinematicAllowFlight = new HashMap<>();
     private NamespacedKey artifactKey, resultKey;
     private Location center;
     private boolean running;
@@ -122,6 +125,59 @@ public final class ZodiacRitualPlugin extends JavaPlugin implements CommandExecu
     }
     private void begin(List<Player> ps) {
         running=true;
+        List<Player> sceneViewers = viewers();
+        Map<UUID, Location> returns = new HashMap<>();
+        Location cam = center.clone().add(0, 5, -9);
+        if (!cam.getBlock().isPassable() || !cam.clone().add(0,1,0).getBlock().isPassable()) cam = center.clone().add(0,3,0);
+        Vector look = center.toVector().subtract(cam.toVector()).normalize();
+        cam.setYaw((float)Math.toDegrees(Math.atan2(-look.getX(), look.getZ())));
+        cam.setPitch((float)-Math.toDegrees(Math.asin(look.getY())));
+        for (Player viewer : sceneViewers) {
+            returns.put(viewer.getUniqueId(), viewer.getLocation().clone());
+            cinematicReturn.put(viewer.getUniqueId(), viewer.getLocation().clone());
+            cinematicWalkSpeed.put(viewer.getUniqueId(), viewer.getWalkSpeed());
+            cinematicAllowFlight.put(viewer.getUniqueId(), viewer.getAllowFlight());
+            viewer.setWalkSpeed(0f);
+            viewer.setAllowFlight(true);
+            viewer.setFlying(true);
+            viewer.teleport(cam);
+            viewer.sendTitle("§b✦ ZODIAC ✦", "§7A celestial vision unfolds...", 10, 80, 15);
+            viewer.playSound(cam, Sound.BLOCK_BEACON_ACTIVATE, 1f, 0.7f);
+        }
+        new BukkitRunnable() {
+            int tick = 0;
+            public void run() {
+                if (!running) { restoreCinematic(returns); cancel(); return; }
+                for (Player viewer : sceneViewers) if (viewer.isOnline()) {
+                    viewer.spawnParticle(Particle.END_ROD, center.clone().add(0,1.2,0), 12, 1.1,1.1,1.1,0.02);
+                    viewer.spawnParticle(Particle.PORTAL, center.clone().add(0,1.2,0), 18, 1.3,1.3,1.3,0.12);
+                    if (tick % 20 == 0) viewer.playSound(center, Sound.BLOCK_AMETHYST_BLOCK_CHIME, .8f, 1f + tick * .01f);
+                }
+                tick++;
+                if (tick >= 120) {
+                    restoreCinematic(returns);
+                    cancel();
+                    beginRitualSequence(ps);
+                }
+            }
+        }.runTaskTimer(this, 0L, 1L);
+    }
+
+    private void restoreCinematic(Map<UUID, Location> returns) {
+        for (Map.Entry<UUID, Location> entry : returns.entrySet()) {
+            Player p = Bukkit.getPlayer(entry.getKey());
+            if (p == null || !p.isOnline()) continue;
+            p.teleport(entry.getValue());
+            p.setFlying(false);
+            p.setAllowFlight(Boolean.TRUE.equals(cinematicAllowFlight.remove(p.getUniqueId())));
+            Float speed = cinematicWalkSpeed.remove(p.getUniqueId());
+            if (speed != null) p.setWalkSpeed(speed);
+            cinematicReturn.remove(p.getUniqueId());
+            p.resetTitle();
+        }
+    }
+
+    private void beginRitualSequence(List<Player> ps) {
         title("§b§lZODIAC", "§7The stars are awakening...", 10, 60, 15);
         sound(center, Sound.BLOCK_BEACON_ACTIVATE, .8f, .7f);
         int intro=Math.max(1,getConfig().getInt("ritual.intro-seconds",4))*20;
@@ -182,5 +238,21 @@ public final class ZodiacRitualPlugin extends JavaPlugin implements CommandExecu
         Vector d=b.toVector().subtract(a.toVector());
         for(int i=0;i<=points;i++)particles(a.clone().add(d.clone().multiply(i/(double)points)),particle,1,0,0,0,0);
     }
-    private void stop(){if(task!=null){task.cancel();task=null;}running=false;}
+    private void stop(){
+        if(task!=null){task.cancel();task=null;}
+        for (UUID id : new HashSet<>(cinematicReturn.keySet())) {
+            Player p = Bukkit.getPlayer(id);
+            Location back = cinematicReturn.get(id);
+            if (p != null && p.isOnline() && back != null) {
+                p.teleport(back);
+                p.setFlying(false);
+                p.setAllowFlight(Boolean.TRUE.equals(cinematicAllowFlight.remove(id)));
+                Float speed = cinematicWalkSpeed.remove(id);
+                if (speed != null) p.setWalkSpeed(speed);
+                p.resetTitle();
+            }
+        }
+        cinematicReturn.clear(); cinematicAllowFlight.clear(); cinematicWalkSpeed.clear();
+        running=false;
+    }
 }
